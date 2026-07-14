@@ -411,11 +411,113 @@ async function searchInterface() {
 	return html;
 }
 
+// 智谱 API 配置
+const ZHIPU_API_URL = 'https://open.bigmodel.cn/api/paas/v4/chat/completions';
+
+// 调用智谱 API
+async function callZhipuAI(request, env) {
+	try {
+		const body = await request.json();
+		const apiKey = env.ZHIPU_API_KEY;
+
+		if (!apiKey) {
+			return new Response(JSON.stringify({ error: '未配置 ZHIPU_API_KEY' }), {
+				status: 500,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		}
+
+		// 设置默认模型
+		const model = body.model || 'glm-4-flash';
+		const messages = body.messages || [];
+		const stream = body.stream !== false; // 默认流式输出
+
+		if (messages.length === 0) {
+			return new Response(JSON.stringify({ error: 'messages 不能为空' }), {
+				status: 400,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		}
+
+		const requestBody = {
+			model,
+			messages,
+			stream
+		};
+
+		// 可选参数
+		if (body.temperature !== undefined) requestBody.temperature = body.temperature;
+		if (body.max_tokens !== undefined) requestBody.max_tokens = body.max_tokens;
+		if (body.top_p !== undefined) requestBody.top_p = body.top_p;
+
+		if (stream) {
+			// 流式响应
+			const response = await fetch(ZHIPU_API_URL, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'Authorization': `Bearer ${apiKey}`
+				},
+				body: JSON.stringify(requestBody)
+			});
+
+			if (!response.ok) {
+				const errorText = await response.text();
+				return new Response(JSON.stringify({ error: `智谱 API 错误: ${response.status}`, detail: errorText }), {
+					status: response.status,
+					headers: { 'Content-Type': 'application/json' }
+				});
+			}
+
+			return new Response(response.body, {
+				headers: {
+					'Content-Type': 'text/event-stream',
+					'Cache-Control': 'no-cache',
+					'Connection': 'keep-alive'
+				}
+			});
+		} else {
+			// 非流式响应
+			const response = await fetch(ZHIPU_API_URL, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'Authorization': `Bearer ${apiKey}`
+				},
+				body: JSON.stringify(requestBody)
+			});
+
+			const data = await response.json();
+
+			if (!response.ok) {
+				return new Response(JSON.stringify({ error: `智谱 API 错误: ${response.status}`, detail: data }), {
+					status: response.status,
+					headers: { 'Content-Type': 'application/json' }
+				});
+			}
+
+			return new Response(JSON.stringify(data), {
+				headers: { 'Content-Type': 'application/json' }
+			});
+		}
+	} catch (error) {
+		return new Response(JSON.stringify({ error: '内部错误', message: error.message }), {
+			status: 500,
+			headers: { 'Content-Type': 'application/json' }
+		});
+	}
+}
+
 export default {
 	async fetch(request, env, ctx) {
 		const getReqHeader = (key) => request.headers.get(key); // 获取请求头
 
 		let url = new URL(request.url); // 解析请求URL
+
+		// 智谱 AI 聊天接口
+		if (url.pathname === '/ai/chat' && request.method === 'POST') {
+			return callZhipuAI(request, env);
+		}
 		const userAgentHeader = request.headers.get('User-Agent');
 		const userAgent = userAgentHeader ? userAgentHeader.toLowerCase() : "null";
 		if (env.UA) 屏蔽爬虫UA = 屏蔽爬虫UA.concat(await ADD(env.UA));

@@ -153,6 +153,75 @@ docker  pull nginx:1.21
 | URL302 | `https://t.me/CMLiussss` |❌| 主页302跳转 |
 | URL | `https://www.baidu.com/` |❌| 主页伪装(设为`nginx`则伪装为nginx默认页面) |
 | UA | `netcraft` |❌| 支持多元素, 元素之间使用空格或换行作间隔 |
+| ZHIPU_API_KEY | `your-api-key` |❌| 智谱 AI API 密钥，用于 /ai/chat 接口 |
+
+## 🤖 智谱 AI 接口使用
+
+本项目已集成智谱 AI GLM 模型 API，提供对话补全功能。
+
+### 接口地址
+
+```
+POST /ai/chat
+```
+
+### 请求示例
+
+**非流式请求：**
+```bash
+curl -X POST "https://your-worker-domain.workers.dev/ai/chat" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "glm-4-flash",
+    "messages": [
+      {"role": "user", "content": "你好，请介绍一下自己"}
+    ],
+    "stream": false
+  }'
+```
+
+**流式请求：**
+```bash
+curl -X POST "https://your-worker-domain.workers.dev/ai/chat" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "glm-4-flash",
+    "messages": [
+      {"role": "user", "content": "写一首关于春天的诗"}
+    ],
+    "stream": true
+  }'
+```
+
+### 支持的模型
+
+| 模型名称 | 说明 |
+|--|--|
+| `glm-4-flash` | 免费模型，适合快速测试 |
+| `glm-4.7-flash` | 免费，性能更强 |
+| `glm-4.7` | 高性能模型 |
+| `glm-5.2` | 最新旗舰模型 |
+
+### 请求参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|--|--|--|--|
+| `model` | string | 否 | 模型名称，默认 `glm-4-flash` |
+| `messages` | array | 是 | 对话消息数组 |
+| `stream` | boolean | 否 | 是否流式输出，默认 `true` |
+| `temperature` | number | 否 | 温度参数，范围 0-1 |
+| `max_tokens` | number | 否 | 最大输出 token 数 |
+| `top_p` | number | 否 | top_p 采样参数 |
+
+### 配置 API Key
+
+在 Cloudflare Workers 设置页面添加环境变量：
+
+1. 进入 Workers 详情页
+2. 点击 **Settings** → **Variables**
+3. 添加变量 `ZHIPU_API_KEY`，填入你的智谱 API 密钥
+
+获取 API Key：[智谱开放平台](https://bigmodel.cn/usercenter/proj-mgmt/apikeys)
 
 # 🛠️ 第三方 DockerHub 镜像服务
 
